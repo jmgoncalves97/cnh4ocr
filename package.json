@@ -1,0 +1,23 @@
+{
+  "name": "cnh4ocr",
+  "version": "1.0.0",
+  "description": "Gerador em Massa de CNH para Testes de OCR e Visão Computacional",
+  "main": "index.html",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "node build.js"
+  },
+  "keywords": [
+    "cnh",
+    "ocr",
+    "generator",
+    "brazil",
+    "computer-vision"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "html-obfuscator": "^2.0.0",
+    "javascript-obfuscator": "^4.1.1"
+  }
+}

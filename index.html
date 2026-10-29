@@ -105,8 +105,9 @@
                         </button>
                     </div>
 
-                    <!-- Hidden file input for photo upload -->
+                    <!-- Hidden file inputs -->
                     <input type="file" id="input-photo-file" accept="image/*" class="hidden">
+                    <input type="file" id="input-camera-native" accept="image/*" capture="user" class="hidden">
 
                     <!-- Custom Photo Active Banner -->
                     <div id="custom-photo-badge" class="hidden mt-2 p-2 bg-emerald-950/40 border border-emerald-500/30 rounded-lg flex items-center justify-between gap-2 text-xs">
@@ -520,9 +521,20 @@
                     </div>
 
                     <!-- Camera status indicator -->
-                    <div id="camera-status" class="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-2 p-4 text-center">
-                        <i class="fa-solid fa-circle-notch animate-spin text-2xl text-emerald-400"></i>
-                        <span id="camera-status-text" class="text-xs">Iniciando câmera...</span>
+                    <div id="camera-status" class="absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center text-slate-300 gap-2.5 p-4 text-center z-20">
+                        <div id="camera-status-spinner">
+                            <i class="fa-solid fa-circle-notch animate-spin text-3xl text-emerald-400"></i>
+                        </div>
+                        <div id="camera-status-icon" class="hidden text-amber-400 text-3xl">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <span id="camera-status-text" class="text-xs leading-relaxed max-w-[210px]">Iniciando câmera...</span>
+                        
+                        <!-- Fallback button: Native Device Camera -->
+                        <button id="btn-camera-fallback-capture" type="button" class="hidden mt-1 px-3 py-2 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 active:scale-95">
+                            <i class="fa-solid fa-camera"></i> Usar Câmera Nativa
+                        </button>
+                        <p id="camera-status-help" class="hidden text-[10px] text-slate-400 leading-tight mt-1 max-w-[210px]"></p>
                     </div>
                 </div>
 

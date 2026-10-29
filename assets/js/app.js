@@ -25,10 +25,15 @@ const cameraVideo = document.getElementById('camera-video');
 const cameraCanvas = document.getElementById('camera-canvas');
 const cameraStatus = document.getElementById('camera-status');
 const cameraStatusText = document.getElementById('camera-status-text');
+const cameraStatusSpinner = document.getElementById('camera-status-spinner');
+const cameraStatusIcon = document.getElementById('camera-status-icon');
+const cameraStatusHelp = document.getElementById('camera-status-help');
 const btnCapturePhoto = document.getElementById('btn-capture-photo');
 const btnSwitchCamera = document.getElementById('btn-switch-camera');
 const btnCloseCamera = document.getElementById('btn-close-camera');
 const btnCancelCamera = document.getElementById('btn-cancel-camera');
+const btnCameraFallbackCapture = document.getElementById('btn-camera-fallback-capture');
+const inputCameraNative = document.getElementById('input-camera-native');
 
 // Filters and Transformation Controls
 const selectFont = document.getElementById('select-font');
@@ -201,11 +206,72 @@ btnCancelCamera.addEventListener('click', closeCameraModal);
 btnSwitchCamera.addEventListener('click', toggleCameraFacing);
 btnCapturePhoto.addEventListener('click', captureCameraSnapshot);
 
+if (btnCameraFallbackCapture) {
+    btnCameraFallbackCapture.addEventListener('click', () => {
+        if (inputCameraNative) {
+            inputCameraNative.click();
+        }
+    });
+}
+
+// Native Camera File Input Handler (works even without HTTPS or when browser webcam is blocked)
+if (inputCameraNative) {
+    inputCameraNative.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (loadEvent) => {
+            customPhotoDataUrl = loadEvent.target.result;
+            photoSource = 'custom-camera';
+            updatePhotoSourceUI('custom-camera');
+
+            // Update badge & thumbnail
+            customPhotoThumb.src = customPhotoDataUrl;
+            customPhotoLabel.innerText = 'Foto da Câmera';
+            customPhotoBadge.classList.remove('hidden');
+
+            // Apply directly to card photo
+            const img = document.getElementById('cnh-val-photo');
+            img.src = customPhotoDataUrl;
+            document.getElementById('photo-loading').classList.add('hidden');
+
+            closeCameraModal();
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function showCameraLoading() {
+    if (cameraStatusSpinner) cameraStatusSpinner.classList.remove('hidden');
+    if (cameraStatusIcon) cameraStatusIcon.classList.add('hidden');
+    if (cameraStatusHelp) cameraStatusHelp.classList.add('hidden');
+    if (btnCameraFallbackCapture) btnCameraFallbackCapture.classList.add('hidden');
+    cameraStatusText.innerText = 'Iniciando câmera...';
+    cameraStatus.classList.remove('hidden');
+}
+
+function showCameraError(message, helpText, showFallback = true) {
+    if (cameraStatusSpinner) cameraStatusSpinner.classList.add('hidden');
+    if (cameraStatusIcon) cameraStatusIcon.classList.remove('hidden');
+    cameraStatusText.innerText = message;
+    if (cameraStatusHelp) {
+        cameraStatusHelp.innerText = helpText;
+        cameraStatusHelp.classList.remove('hidden');
+    }
+    if (btnCameraFallbackCapture) {
+        if (showFallback) {
+            btnCameraFallbackCapture.classList.remove('hidden');
+        } else {
+            btnCameraFallbackCapture.classList.add('hidden');
+        }
+    }
+    cameraStatus.classList.remove('hidden');
+}
+
 async function openCameraModal() {
     cameraModal.classList.remove('hidden');
-    cameraStatus.classList.remove('hidden');
-    cameraStatusText.innerText = 'Iniciando câmera...';
-
+    showCameraLoading();
     await startCameraStream();
 }
 
@@ -215,25 +281,86 @@ async function startCameraStream() {
         cameraStream = null;
     }
 
-    try {
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-            video: {
-                facingMode: cameraFacingMode,
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
-            },
-            audio: false
-        });
+    // 1. Check if navigator.mediaDevices and getUserMedia exist
+    // Browsers disable navigator.mediaDevices on insecure HTTP (when not localhost or HTTPS)
+    const isLocal = window.location.hostname === 'localhost' ||
+                    window.location.hostname === '127.0.0.1' ||
+                    window.location.hostname === '0.0.0.0';
+    const isSecure = window.isSecureContext || isLocal;
 
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (!isSecure) {
+            showCameraError(
+                'O navegador bloqueia o streaming ao vivo em conexões HTTP sem HTTPS.',
+                'Para tirar a foto agora, use a Câmera Nativa do seu sistema clicando abaixo:',
+                true
+            );
+        } else {
+            showCameraError(
+                'Dispositivo ou navegador não suporta captura de vídeo ao vivo.',
+                'Clique no botão abaixo para usar a câmera nativa do sistema:',
+                true
+            );
+        }
+        return;
+    }
+
+    // 2. Cascade camera constraints (flexible fallback in case of OverconstrainedError)
+    try {
+        let stream = null;
+
+        try {
+            // First attempt: with preferred ideal resolution and facingMode
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    facingMode: cameraFacingMode,
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                },
+                audio: false
+            });
+        } catch (err1) {
+            console.warn('Initial camera constraints failed, attempting fallback with facingMode only:', err1);
+            try {
+                // Second attempt: basic facingMode
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: cameraFacingMode },
+                    audio: false
+                });
+            } catch (err2) {
+                console.warn('Second camera attempt failed, attempting generic video: true:', err2);
+                // Third attempt: generic video
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: false
+                });
+            }
+        }
+
+        cameraStream = stream;
         cameraVideo.srcObject = cameraStream;
         cameraVideo.onloadedmetadata = () => {
             cameraVideo.play();
             cameraStatus.classList.add('hidden');
         };
     } catch (err) {
-        console.error('Camera error:', err);
-        cameraStatusText.innerText = 'Não foi possível acessar a câmera. Verifique as permissões de vídeo.';
-        cameraStatus.classList.remove('hidden');
+        console.error('Camera access error:', err);
+
+        let title = 'Não foi possível acessar a câmera.';
+        let help = 'Você pode tirar uma foto agora mesmo usando a Câmera Nativa do dispositivo:';
+
+        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            title = 'Permissão de acesso à câmera negada pelo navegador.';
+            help = 'Você pode autorizar a câmera nas permissões da barra de endereço ou usar a Câmera Nativa:';
+        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+            title = 'Nenhuma câmera física detectada neste dispositivo.';
+            help = 'Conecte uma webcam ou use a Câmera Nativa / Upload de Arquivo:';
+        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+            title = 'A câmera está sendo utilizada por outro aplicativo.';
+            help = 'Feche outros programas usando o vídeo ou tente a Câmera Nativa:';
+        }
+
+        showCameraError(title, help, true);
     }
 }
 
@@ -247,7 +374,7 @@ function closeCameraModal() {
 
 async function toggleCameraFacing() {
     cameraFacingMode = cameraFacingMode === 'user' ? 'environment' : 'user';
-    cameraStatus.classList.remove('hidden');
+    showCameraLoading();
     cameraStatusText.innerText = 'Alternando câmera...';
     await startCameraStream();
 }

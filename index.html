@@ -87,15 +87,38 @@
                     <input type="text" id="input-name" placeholder="Deixe em branco para aleatório" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
                 </div>
 
-                <!-- API / Offline toggle -->
+                <!-- Origem da Foto (API, Local, Upload, Câmera) -->
                 <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Origem da Foto e Nome</label>
-                    <div class="grid grid-cols-2 gap-2 bg-slate-800 p-1 rounded-lg border border-slate-700">
-                        <button id="toggle-api-online" class="py-1 px-3 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                            API Online (RandomUser)
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Origem da Foto</label>
+                    <div class="grid grid-cols-2 gap-2 bg-slate-800 p-1.5 rounded-lg border border-slate-700">
+                        <button type="button" id="toggle-api-online" class="py-1.5 px-2 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center gap-1.5 transition active:scale-95" title="Foto aleatória via API online">
+                            <i class="fa-solid fa-globe"></i> API Online
                         </button>
-                        <button id="toggle-api-offline" class="py-1 px-3 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200">
-                            Local (Offline)
+                        <button type="button" id="toggle-api-offline" class="py-1.5 px-2 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent flex items-center justify-center gap-1.5 transition active:scale-95" title="Avatar sintético gerado localmente">
+                            <i class="fa-solid fa-user-astronaut"></i> Local
+                        </button>
+                        <button type="button" id="btn-trigger-upload" class="py-1.5 px-2 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent flex items-center justify-center gap-1.5 transition active:scale-95" title="Carregar imagem do seu dispositivo">
+                            <i class="fa-solid fa-upload"></i> Do Arquivo
+                        </button>
+                        <button type="button" id="btn-trigger-camera" class="py-1.5 px-2 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent flex items-center justify-center gap-1.5 transition active:scale-95" title="Abrir câmera e tirar foto">
+                            <i class="fa-solid fa-camera"></i> Câmera
+                        </button>
+                    </div>
+
+                    <!-- Hidden file input for photo upload -->
+                    <input type="file" id="input-photo-file" accept="image/*" class="hidden">
+
+                    <!-- Custom Photo Active Banner -->
+                    <div id="custom-photo-badge" class="hidden mt-2 p-2 bg-emerald-950/40 border border-emerald-500/30 rounded-lg flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2 overflow-hidden">
+                            <img id="custom-photo-thumb" src="" alt="Thumbnail" class="w-7 h-9 object-cover rounded border border-emerald-500/40 shrink-0">
+                            <div class="flex flex-col overflow-hidden">
+                                <span class="text-emerald-300 font-semibold truncate" id="custom-photo-label">Foto Personalizada</span>
+                                <span class="text-[10px] text-slate-400">Ativa para novas CNHs</span>
+                            </div>
+                        </div>
+                        <button type="button" id="btn-clear-custom-photo" class="text-slate-400 hover:text-red-400 p-1.5 rounded transition text-xs shrink-0" title="Remover e voltar para fotos aleatórias">
+                            <i class="fa-solid fa-trash-can"></i>
                         </button>
                     </div>
                 </div>
@@ -255,10 +278,14 @@
                                 <!-- COL C: Left block (Photo & Signature) -->
                                 <div class="w-[140px] shrink-0 border-r border-emerald-800/30 flex flex-col p-1.5 gap-1.5 justify-between items-center">
                                     <!-- Photo 3x4 Container (Exactly 3x4 ratio: 120px by 160px) -->
-                                    <div class="bg-neutral-300 border-2 border-emerald-800 rounded relative overflow-hidden flex items-center justify-center shadow-inner shrink-0" style="width: 120px; height: 160px;">
+                                    <div id="cnh-photo-box" class="bg-neutral-300 border-2 border-emerald-800 rounded relative overflow-hidden flex items-center justify-center shadow-inner shrink-0 group cursor-pointer transition" style="width: 120px; height: 160px;" title="Clique para carregar ou tirar foto">
                                         <img id="cnh-val-photo" src="" alt="Foto 3x4" class="w-full h-full object-cover">
                                         <div id="photo-loading" class="absolute inset-0 bg-slate-900/80 flex items-center justify-center text-xs text-white">
                                             <i class="fa-solid fa-circle-notch animate-spin"></i>
+                                        </div>
+                                        <div class="absolute inset-0 bg-slate-950/75 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 text-white p-2 text-center pointer-events-none">
+                                            <i class="fa-solid fa-camera text-base text-emerald-400"></i>
+                                            <span class="text-[9px] font-bold leading-tight">Trocar Foto</span>
                                         </div>
                                     </div>
                                     <!-- Signature Container -->
@@ -465,6 +492,58 @@
     <footer class="bg-slate-950 border-t border-slate-900 px-6 py-4 text-center text-xs text-slate-500">
         Desenvolvido para propósitos de teste de OCR e visão computacional. Todos os dados gerados são sintéticos e fictícios.
     </footer>
+
+    <!-- Camera Capture Modal -->
+    <div id="camera-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl flex flex-col">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2 text-slate-200 font-bold">
+                    <i class="fa-solid fa-camera text-emerald-400"></i>
+                    <span>Tirar Foto para CNH</span>
+                </div>
+                <button id="btn-close-camera" type="button" class="text-slate-400 hover:text-white transition p-1 text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Video / Viewfinder Area -->
+            <div class="p-5 flex flex-col items-center gap-4">
+                <div class="relative w-[240px] h-[320px] bg-black rounded-xl overflow-hidden border-2 border-emerald-500/50 shadow-inner flex items-center justify-center">
+                    <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    
+                    <!-- Guide overlay (3x4 portrait outline and face oval) -->
+                    <div class="absolute inset-3 border-2 border-dashed border-emerald-400/50 rounded-lg pointer-events-none flex items-center justify-center">
+                        <div class="w-28 h-36 rounded-full border border-emerald-400/30 flex items-center justify-center">
+                            <span class="text-[9px] text-emerald-400/80 font-bold uppercase tracking-wider bg-slate-900/70 px-2 py-0.5 rounded">Alinhe o rosto</span>
+                        </div>
+                    </div>
+
+                    <!-- Camera status indicator -->
+                    <div id="camera-status" class="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-2 p-4 text-center">
+                        <i class="fa-solid fa-circle-notch animate-spin text-2xl text-emerald-400"></i>
+                        <span id="camera-status-text" class="text-xs">Iniciando câmera...</span>
+                    </div>
+                </div>
+
+                <!-- Hidden canvas for snapshot cropping -->
+                <canvas id="camera-canvas" class="hidden"></canvas>
+
+                <!-- Controls -->
+                <div class="flex items-center gap-2.5 w-full justify-center">
+                    <button id="btn-switch-camera" type="button" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5" title="Alternar câmera frontal e traseira">
+                        <i class="fa-solid fa-rotate"></i> Alternar
+                    </button>
+                    <button id="btn-capture-photo" type="button" class="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-500/20 active:scale-95 transition flex items-center gap-2">
+                        <i class="fa-solid fa-camera"></i> Capturar
+                    </button>
+                    <button id="btn-cancel-camera" type="button" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-xs font-semibold border border-slate-700 transition">
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- JS Scripts for Data Generation and UI Control -->
     <script src="assets/js/mock-data.js"></script>

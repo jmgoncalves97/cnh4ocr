@@ -6,9 +6,31 @@
 const btnGenerate = document.getElementById('btn-generate');
 const selectCategory = document.getElementById('select-category');
 const inputName = document.getElementById('input-name');
+
+// Photo Source Buttons & Inputs
 const toggleApiOnline = document.getElementById('toggle-api-online');
 const toggleApiOffline = document.getElementById('toggle-api-offline');
+const btnTriggerUpload = document.getElementById('btn-trigger-upload');
+const btnTriggerCamera = document.getElementById('btn-trigger-camera');
+const inputPhotoFile = document.getElementById('input-photo-file');
+const customPhotoBadge = document.getElementById('custom-photo-badge');
+const customPhotoThumb = document.getElementById('custom-photo-thumb');
+const customPhotoLabel = document.getElementById('custom-photo-label');
+const btnClearCustomPhoto = document.getElementById('btn-clear-custom-photo');
+const cnhPhotoBox = document.getElementById('cnh-photo-box');
 
+// Camera Modal Elements
+const cameraModal = document.getElementById('camera-modal');
+const cameraVideo = document.getElementById('camera-video');
+const cameraCanvas = document.getElementById('camera-canvas');
+const cameraStatus = document.getElementById('camera-status');
+const cameraStatusText = document.getElementById('camera-status-text');
+const btnCapturePhoto = document.getElementById('btn-capture-photo');
+const btnSwitchCamera = document.getElementById('btn-switch-camera');
+const btnCloseCamera = document.getElementById('btn-close-camera');
+const btnCancelCamera = document.getElementById('btn-cancel-camera');
+
+// Filters and Transformation Controls
 const selectFont = document.getElementById('select-font');
 const sliderFontSize = document.getElementById('slider-font-size');
 const labelFontSize = document.getElementById('label-font-size');
@@ -43,6 +65,10 @@ const btnDownloadBoth = document.getElementById('btn-download-both');
 // State variables
 let isOnline = true;
 let activeSide = 'front'; // 'front' or 'back'
+let photoSource = 'api'; // 'api' | 'local' | 'custom-upload' | 'custom-camera'
+let customPhotoDataUrl = null;
+let cameraStream = null;
+let cameraFacingMode = 'user'; // 'user' (front) or 'environment' (back)
 
 // Initialize Application
 window.addEventListener('DOMContentLoaded', () => {
@@ -53,6 +79,17 @@ window.addEventListener('DOMContentLoaded', () => {
     // Handle window resize for responsiveness
     window.addEventListener('resize', applyTransformation);
 });
+
+// Update active style on photo source buttons
+function updatePhotoSourceUI(mode) {
+    const activeClass = "py-1.5 px-2 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center gap-1.5 transition active:scale-95";
+    const inactiveClass = "py-1.5 px-2 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent flex items-center justify-center gap-1.5 transition active:scale-95";
+
+    toggleApiOnline.className = (mode === 'api') ? activeClass : inactiveClass;
+    toggleApiOffline.className = (mode === 'local') ? activeClass : inactiveClass;
+    btnTriggerUpload.className = (mode === 'custom-upload') ? activeClass : inactiveClass;
+    btnTriggerCamera.className = (mode === 'custom-camera') ? activeClass : inactiveClass;
+}
 
 // Event Listeners for Filters
 selectFont.addEventListener('change', applyFontStyles);
@@ -92,18 +129,171 @@ viewBackBtn.addEventListener('click', () => {
     viewFrontBtn.className = "px-4 py-2 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg text-sm font-semibold shadow-md transition-all duration-200 hover:text-slate-200";
 });
 
-// Mode Toggles
+// Photo Source Mode Toggles
 toggleApiOnline.addEventListener('click', () => {
     isOnline = true;
-    toggleApiOnline.className = "py-1 px-3 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
-    toggleApiOffline.className = "py-1 px-3 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200";
+    photoSource = 'api';
+    updatePhotoSourceUI('api');
+    generateNewCNH();
 });
 
 toggleApiOffline.addEventListener('click', () => {
     isOnline = false;
-    toggleApiOffline.className = "py-1 px-3 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
-    toggleApiOnline.className = "py-1 px-3 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200";
+    photoSource = 'local';
+    updatePhotoSourceUI('local');
+    generateNewCNH();
 });
+
+// Trigger file upload from device
+btnTriggerUpload.addEventListener('click', () => {
+    inputPhotoFile.click();
+});
+
+if (cnhPhotoBox) {
+    cnhPhotoBox.addEventListener('click', () => {
+        // Clicking CNH photo opens file picker
+        inputPhotoFile.click();
+    });
+}
+
+inputPhotoFile.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+        alert('Por favor, selecione um arquivo de imagem válido.');
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (loadEvent) => {
+        customPhotoDataUrl = loadEvent.target.result;
+        photoSource = 'custom-upload';
+        updatePhotoSourceUI('custom-upload');
+
+        // Update badge and thumbnail
+        customPhotoThumb.src = customPhotoDataUrl;
+        customPhotoLabel.innerText = file.name || 'Foto do Dispositivo';
+        customPhotoBadge.classList.remove('hidden');
+
+        // Apply immediately to card photo
+        const img = document.getElementById('cnh-val-photo');
+        img.src = customPhotoDataUrl;
+        document.getElementById('photo-loading').classList.add('hidden');
+    };
+    reader.readAsDataURL(file);
+});
+
+// Clear custom photo
+btnClearCustomPhoto.addEventListener('click', () => {
+    customPhotoDataUrl = null;
+    customPhotoBadge.classList.add('hidden');
+    inputPhotoFile.value = '';
+    photoSource = isOnline ? 'api' : 'local';
+    updatePhotoSourceUI(photoSource);
+    generateNewCNH();
+});
+
+// Camera handlers
+btnTriggerCamera.addEventListener('click', openCameraModal);
+btnCloseCamera.addEventListener('click', closeCameraModal);
+btnCancelCamera.addEventListener('click', closeCameraModal);
+btnSwitchCamera.addEventListener('click', toggleCameraFacing);
+btnCapturePhoto.addEventListener('click', captureCameraSnapshot);
+
+async function openCameraModal() {
+    cameraModal.classList.remove('hidden');
+    cameraStatus.classList.remove('hidden');
+    cameraStatusText.innerText = 'Iniciando câmera...';
+
+    await startCameraStream();
+}
+
+async function startCameraStream() {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+    try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: cameraFacingMode,
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            },
+            audio: false
+        });
+
+        cameraVideo.srcObject = cameraStream;
+        cameraVideo.onloadedmetadata = () => {
+            cameraVideo.play();
+            cameraStatus.classList.add('hidden');
+        };
+    } catch (err) {
+        console.error('Camera error:', err);
+        cameraStatusText.innerText = 'Não foi possível acessar a câmera. Verifique as permissões de vídeo.';
+        cameraStatus.classList.remove('hidden');
+    }
+}
+
+function closeCameraModal() {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+    cameraModal.classList.add('hidden');
+}
+
+async function toggleCameraFacing() {
+    cameraFacingMode = cameraFacingMode === 'user' ? 'environment' : 'user';
+    cameraStatus.classList.remove('hidden');
+    cameraStatusText.innerText = 'Alternando câmera...';
+    await startCameraStream();
+}
+
+function captureCameraSnapshot() {
+    const vw = cameraVideo.videoWidth || 640;
+    const vh = cameraVideo.videoHeight || 480;
+
+    // Crop center 3x4 portrait aspect ratio
+    let cropW = vw;
+    let cropH = cropW * (4 / 3);
+    if (cropH > vh) {
+        cropH = vh;
+        cropW = cropH * (3 / 4);
+    }
+    const cropX = (vw - cropW) / 2;
+    const cropY = (vh - cropH) / 2;
+
+    cameraCanvas.width = 360;
+    cameraCanvas.height = 480;
+    const ctx = cameraCanvas.getContext('2d');
+
+    // Mirror horizontal if using front camera
+    if (cameraFacingMode === 'user') {
+        ctx.translate(360, 0);
+        ctx.scale(-1, 1);
+    }
+
+    ctx.drawImage(cameraVideo, cropX, cropY, cropW, cropH, 0, 0, 360, 480);
+
+    customPhotoDataUrl = cameraCanvas.toDataURL('image/jpeg', 0.95);
+    photoSource = 'custom-camera';
+    updatePhotoSourceUI('custom-camera');
+
+    // Update thumbnail & badge
+    customPhotoThumb.src = customPhotoDataUrl;
+    customPhotoLabel.innerText = 'Foto da Câmera';
+    customPhotoBadge.classList.remove('hidden');
+
+    // Update photo on card
+    const img = document.getElementById('cnh-val-photo');
+    img.src = customPhotoDataUrl;
+    document.getElementById('photo-loading').classList.add('hidden');
+
+    closeCameraModal();
+}
 
 btnGenerate.addEventListener('click', generateNewCNH);
 
@@ -202,7 +392,10 @@ async function generateNewCNH() {
     let photoUrl = '';
     let gender = Math.random() > 0.5 ? 'male' : 'female';
 
-    if (isOnline) {
+    // If custom photo is active (uploaded or taken with camera), use it!
+    if (customPhotoDataUrl && (photoSource === 'custom-upload' || photoSource === 'custom-camera')) {
+        photoUrl = customPhotoDataUrl;
+    } else if (photoSource === 'api' && isOnline) {
         try {
             const response = await fetch(`https://randomuser.me/api/?nat=br&gender=${gender}`);
             const data = await response.json();
@@ -213,13 +406,13 @@ async function generateNewCNH() {
             photoUrl = user.picture.large;
         } catch (e) {
             console.warn("Falha ao consultar API online, usando fallback local:", e);
-            isOnline = false;
-            toggleApiOffline.click();
+            photoSource = 'local';
+            updatePhotoSourceUI('local');
         }
     }
 
     // Offline data fallback or selection
-    if (!isOnline || !photoUrl) {
+    if (!photoUrl) {
         if (!name) {
             const first = gender === 'male' ?
                 primeNomeMasculino[Math.floor(Math.random() * primeNomeMasculino.length)] :
@@ -229,6 +422,14 @@ async function generateNewCNH() {
             name = `${first} ${last1} ${last2}`.toUpperCase();
         }
         photoUrl = generateLocalAvatar(gender);
+    } else if (!name) {
+        // If custom photo or online without custom name
+        const first = gender === 'male' ?
+            primeNomeMasculino[Math.floor(Math.random() * primeNomeMasculino.length)] :
+            primeNomeFeminino[Math.floor(Math.random() * primeNomeFeminino.length)];
+        const last1 = sobrenomes[Math.floor(Math.random() * sobrenomes.length)];
+        const last2 = sobrenomes[Math.floor(Math.random() * sobrenomes.length)];
+        name = `${first} ${last1} ${last2}`.toUpperCase();
     }
 
     // Fill front card values
@@ -306,7 +507,9 @@ async function generateNewCNH() {
 
     // Populate Photo
     const img = document.getElementById('cnh-val-photo');
-    if (isOnline && photoUrl.startsWith('http')) {
+    if (photoUrl.startsWith('data:')) {
+        img.src = photoUrl;
+    } else if (photoSource === 'api' && photoUrl.startsWith('http')) {
         try {
             const proxiedUrl = `https://images.weserv.nl/?url=${encodeURIComponent(photoUrl)}`;
             const imgResponse = await fetch(proxiedUrl);
@@ -321,6 +524,7 @@ async function generateNewCNH() {
     } else {
         img.src = photoUrl;
     }
+
     img.onload = () => {
         document.getElementById('photo-loading').classList.add('hidden');
     };

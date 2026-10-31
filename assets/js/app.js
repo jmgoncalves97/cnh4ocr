@@ -9,7 +9,6 @@ const inputName = document.getElementById('input-name');
 
 // Photo Source Buttons & Inputs
 const toggleApiOnline = document.getElementById('toggle-api-online');
-const toggleApiOffline = document.getElementById('toggle-api-offline');
 const btnTriggerUpload = document.getElementById('btn-trigger-upload');
 const btnTriggerCamera = document.getElementById('btn-trigger-camera');
 const inputPhotoFile = document.getElementById('input-photo-file');
@@ -68,9 +67,8 @@ const btnDownloadActive = document.getElementById('btn-download-active');
 const btnDownloadBoth = document.getElementById('btn-download-both');
 
 // State variables
-let isOnline = true;
 let activeSide = 'front'; // 'front' or 'back'
-let photoSource = 'api'; // 'api' | 'local' | 'custom-upload' | 'custom-camera'
+let photoSource = 'api'; // 'api' | 'custom-upload' | 'custom-camera'
 let customPhotoDataUrl = null;
 let cameraStream = null;
 let cameraFacingMode = 'user'; // 'user' (front) or 'environment' (back)
@@ -91,7 +89,6 @@ function updatePhotoSourceUI(mode) {
     const inactiveClass = "py-1.5 px-2 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent flex items-center justify-center gap-1.5 transition active:scale-95";
 
     toggleApiOnline.className = (mode === 'api') ? activeClass : inactiveClass;
-    toggleApiOffline.className = (mode === 'local') ? activeClass : inactiveClass;
     btnTriggerUpload.className = (mode === 'custom-upload') ? activeClass : inactiveClass;
     btnTriggerCamera.className = (mode === 'custom-camera') ? activeClass : inactiveClass;
 }
@@ -136,16 +133,8 @@ viewBackBtn.addEventListener('click', () => {
 
 // Photo Source Mode Toggles
 toggleApiOnline.addEventListener('click', () => {
-    isOnline = true;
     photoSource = 'api';
     updatePhotoSourceUI('api');
-    generateNewCNH();
-});
-
-toggleApiOffline.addEventListener('click', () => {
-    isOnline = false;
-    photoSource = 'local';
-    updatePhotoSourceUI('local');
     generateNewCNH();
 });
 
@@ -194,8 +183,8 @@ btnClearCustomPhoto.addEventListener('click', () => {
     customPhotoDataUrl = null;
     customPhotoBadge.classList.add('hidden');
     inputPhotoFile.value = '';
-    photoSource = isOnline ? 'api' : 'local';
-    updatePhotoSourceUI(photoSource);
+    photoSource = 'api';
+    updatePhotoSourceUI('api');
     generateNewCNH();
 });
 
@@ -522,7 +511,8 @@ async function generateNewCNH() {
     // If custom photo is active (uploaded or taken with camera), use it!
     if (customPhotoDataUrl && (photoSource === 'custom-upload' || photoSource === 'custom-camera')) {
         photoUrl = customPhotoDataUrl;
-    } else if (photoSource === 'api' && isOnline) {
+    } else {
+        // Fetch from RandomUser API
         try {
             const response = await fetch(`https://randomuser.me/api/?nat=br&gender=${gender}`);
             const data = await response.json();
@@ -532,25 +522,11 @@ async function generateNewCNH() {
             }
             photoUrl = user.picture.large;
         } catch (e) {
-            console.warn("Falha ao consultar API online, usando fallback local:", e);
-            photoSource = 'local';
-            updatePhotoSourceUI('local');
+            console.warn("Falha ao consultar API online:", e);
         }
     }
 
-    // Offline data fallback or selection
-    if (!photoUrl) {
-        if (!name) {
-            const first = gender === 'male' ?
-                primeNomeMasculino[Math.floor(Math.random() * primeNomeMasculino.length)] :
-                primeNomeFeminino[Math.floor(Math.random() * primeNomeFeminino.length)];
-            const last1 = sobrenomes[Math.floor(Math.random() * sobrenomes.length)];
-            const last2 = sobrenomes[Math.floor(Math.random() * sobrenomes.length)];
-            name = `${first} ${last1} ${last2}`.toUpperCase();
-        }
-        photoUrl = generateLocalAvatar(gender);
-    } else if (!name) {
-        // If custom photo or online without custom name
+    if (!name) {
         const first = gender === 'male' ?
             primeNomeMasculino[Math.floor(Math.random() * primeNomeMasculino.length)] :
             primeNomeFeminino[Math.floor(Math.random() * primeNomeFeminino.length)];
@@ -634,9 +610,9 @@ async function generateNewCNH() {
 
     // Populate Photo
     const img = document.getElementById('cnh-val-photo');
-    if (photoUrl.startsWith('data:')) {
+    if (photoUrl && photoUrl.startsWith('data:')) {
         img.src = photoUrl;
-    } else if (photoSource === 'api' && photoUrl.startsWith('http')) {
+    } else if (photoUrl && photoUrl.startsWith('http')) {
         try {
             const proxiedUrl = `https://images.weserv.nl/?url=${encodeURIComponent(photoUrl)}`;
             const imgResponse = await fetch(proxiedUrl);
@@ -645,14 +621,17 @@ async function generateNewCNH() {
             const objectUrl = URL.createObjectURL(imgBlob);
             img.src = objectUrl;
         } catch (err) {
-            console.warn("Failed to fetch photo with CORS, using local fallback:", err);
-            img.src = generateLocalAvatar(gender);
+            console.warn("Proxy CORS falhou, tentando URL direta:", err);
+            img.src = photoUrl;
         }
-    } else {
+    } else if (photoUrl) {
         img.src = photoUrl;
     }
 
     img.onload = () => {
+        document.getElementById('photo-loading').classList.add('hidden');
+    };
+    img.onerror = () => {
         document.getElementById('photo-loading').classList.add('hidden');
     };
 

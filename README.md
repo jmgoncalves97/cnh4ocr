@@ -9,7 +9,6 @@ Gerador de Carteira Nacional de Habilitação (CNH) brasileira sintética para t
 - **Geração Sintética Completa:** Nomes realistas, CPF e RG válidos com dígitos verificadores, categorias (A, B, C, D, E, AB, etc.), QR code Detran, datas coerentes e filiação.
 - **Origens de Foto Flexíveis:**
   - 🌐 **API Online:** Fotos realistas via RandomUser API.
-  - 👤 **Local (Offline):** Avatares vetoriais estilizados para funcionamento 100% offline.
   - 📁 **Do Arquivo / Upload:** Carregue qualquer imagem do seu computador ou smartphone.
   - 📷 **Câmera ao Vivo:** Abra a webcam ou câmera do celular, alinhe o rosto com guia 3x4 e tire a foto diretamente para a CNH.
 - **Simulação de OCR (Degradação e Ruído):**

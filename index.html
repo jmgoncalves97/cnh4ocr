@@ -87,18 +87,15 @@
                     <input type="text" id="input-name" placeholder="Deixe em branco para aleatório" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
                 </div>
 
-                <!-- Origem da Foto (API, Local, Upload, Câmera) -->
+                <!-- Origem da Foto (API, Arquivo, Câmera) -->
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1.5">Origem da Foto</label>
-                    <div class="grid grid-cols-2 gap-2 bg-slate-800 p-1.5 rounded-lg border border-slate-700">
+                    <div class="grid grid-cols-3 gap-1.5 bg-slate-800 p-1.5 rounded-lg border border-slate-700">
                         <button type="button" id="toggle-api-online" class="py-1.5 px-2 rounded-md text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center gap-1.5 transition active:scale-95" title="Foto aleatória via API online">
-                            <i class="fa-solid fa-globe"></i> API Online
-                        </button>
-                        <button type="button" id="toggle-api-offline" class="py-1.5 px-2 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent flex items-center justify-center gap-1.5 transition active:scale-95" title="Avatar sintético gerado localmente">
-                            <i class="fa-solid fa-user-astronaut"></i> Local
+                            <i class="fa-solid fa-globe"></i> API
                         </button>
                         <button type="button" id="btn-trigger-upload" class="py-1.5 px-2 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent flex items-center justify-center gap-1.5 transition active:scale-95" title="Carregar imagem do seu dispositivo">
-                            <i class="fa-solid fa-upload"></i> Do Arquivo
+                            <i class="fa-solid fa-upload"></i> Arquivo
                         </button>
                         <button type="button" id="btn-trigger-camera" class="py-1.5 px-2 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent flex items-center justify-center gap-1.5 transition active:scale-95" title="Abrir câmera e tirar foto">
                             <i class="fa-solid fa-camera"></i> Câmera

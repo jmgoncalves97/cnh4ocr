@@ -121,3 +121,7 @@ O projeto já inclui o arquivo `netlify.toml` pré-configurado para que o deploy
 4. Clique em **Deploy site**.
 
 A cada novo `git push` na branch configurada, o Netlify executará automaticamente `npm install && npm run build` e publicará a pasta `public`.
+
+---
+
+Desenvolvido pela [The Mattos](https://themattos.dev).

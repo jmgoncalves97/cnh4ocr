@@ -14,7 +14,7 @@
     "brazil",
     "computer-vision"
   ],
-  "author": "",
+  "author": "The Mattos (https://themattos.dev)",
   "license": "MIT",
   "devDependencies": {
     "html-obfuscator": "^2.0.0",
